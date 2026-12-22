@@ -33,3 +33,9 @@ dialog::backdrop{background:#0009}
 dialog[open]{animation:pop .18s ease-out}
 .pop{animation:pop .25s ease-out}
 @keyframes pop{from{opacity:0;transform:scale(.9)}}
+
+:root[data-theme="light"]{--background:#fbfcfd;--foreground:#11181c;color-scheme:light}
+:root[data-theme="dark"]{--background:#121212;--foreground:#ededed;color-scheme:dark}
+html,body{min-height:100dvh}
+body{padding-bottom:env(safe-area-inset-bottom);font-family:var(--font-sans),system-ui,sans-serif;font-size:14px}
+section.rounded-2xl,button.rounded-2xl,dialog{border-radius:8px}

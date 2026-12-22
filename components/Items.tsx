@@ -2,14 +2,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { db, iso } from "@/lib/supabase";
 
-export type Kind = "session" | "exercise" | "recipe" | "goal" | "avoid";
+export type Kind = "session" | "template" | "exercise" | "recipe" | "goal" | "avoid";
 type Item = { id: string; user_id: string; title: string; body: string; day: string | null; tags: string[]; links: string[]; photos: string[] };
-export const labels: Record<Kind, string> = { session: "Séances", exercise: "Exercices", recipe: "Recettes", goal: "Objectifs", avoid: "Indésirables" };
+export const labels: Record<Kind, string> = { session: "Séances", template: "Séances types", exercise: "Exercices", recipe: "Recettes", goal: "Objectifs", avoid: "Indésirables" };
+const groups = ["Dos", "Pecs", "Jambes", "Épaules", "Bras", "Abdos", "Cardio"];
 const cats = ["Pecs 1", "Pecs 2", "Dos 1", "Dos 2", "Jambes 1", "Jambes 2", "Épaules", "Biceps", "Triceps", "Abdos", "Mollets", "Avant-bras", "Trapèze", "Cardio 1", "Cardio 2", "Cardio 3", "Calisthénie", "Kettlebell", "Running"];
 const input = "rounded-lg border border-neutral-500/30 bg-transparent px-3 py-2";
 const btn = "rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white disabled:opacity-50";
 
-export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: string; uid: string; names: Record<string, string> }) {
+export default function Items({ kind, rid, uid, names, widget }: { widget?: "today" | "recent"; kind: Kind; rid: string; uid: string; names: Record<string, string> }) {
   const [list, setList] = useState<Item[]>([]);
   const [exercises, setExercises] = useState<Item[]>([]);
   const [view, setView] = useState<Item | null>(null);
@@ -17,13 +18,15 @@ export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: stri
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [folder, setFolder] = useState("");
+  const isPlan = kind === "session" || kind === "template";
 
   const load = useCallback(async () => {
     const q = (k: Kind) => db.from("items").select("*").eq("room_id", rid).eq("kind", k).order("day", { ascending: false }).order("created_at", { ascending: false });
     const { data, error } = await q(kind);
     if (error) return setMsg(error.message);
     setList(data);
-    if (kind === "session") setExercises((await q("exercise")).data ?? []);
+    if (kind === "session" || kind === "template") setExercises([...((await q("exercise")).data ?? []), ...((await q("recipe")).data ?? [])]);
     const paths = (data as Item[]).flatMap((i) => i.photos);
     if (paths.length) {
       const signed = await db.storage.from("photos").createSignedUrls(paths, 3600);
@@ -64,6 +67,22 @@ export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: stri
     setView(null);
     load();
   }
+  async function copy(item: Item, as: "session" | "template") {
+    const { error } = await db.from("items").insert({ kind: as, room_id: rid, title: item.title, body: item.body, tags: item.tags, links: item.links, day: as === "session" ? iso(new Date()) : null });
+    setView(null);
+    setMsg(error ? error.message : as === "session" ? "Séance ajoutée aujourd’hui." : "Séance type enregistrée.");
+    load();
+  }
+  // cocher une catégorie (ex. Jambes 1) coche les exercices du groupe (Jambes)
+  function autoCheck(e: React.ChangeEvent<HTMLInputElement>) {
+    if (!e.target.checked) return;
+    const group = e.target.value.replace(/ \d+$/, "");
+    for (const x of exercises.filter((x) => x.tags[0] === group))
+      e.target.form?.querySelectorAll<HTMLInputElement>(`input[name=links][value="${x.id}"]`).forEach((c) => (c.checked = true));
+  }
+  const folders = [...new Set([...groups, ...list.map((i) => i.tags[0] ?? "Sans catégorie")])];
+  const inFolder = (i: Item) => (i.tags[0] ?? "Sans catégorie") === folder;
+  const shown = widget === "today" ? list.filter((i) => i.day === iso(new Date())) : widget === "recent" ? list.slice(0, 5) : kind === "exercise" ? list.filter(inFolder) : list;
   const allTags = [...new Set([...cats, ...list.flatMap((i) => i.tags)])];
   const modal = (close: () => void) => ({
     ref: (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); },
@@ -75,13 +94,17 @@ export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: stri
   return (
     <section>
       <div className="mb-4 flex items-center">
-        <h2 className="mr-auto text-xl font-semibold">{labels[kind]}</h2>
-        <button className={btn} onClick={() => setEdit(kind === "session" ? { day: iso(new Date()) } : {})}>+ Ajouter</button>
+        <h2 className="mr-auto text-xl font-semibold">{widget === "today" ? "Séance du jour" : widget === "recent" ? "Dernières séances" : folder || labels[kind]}</h2>
+        {folder && <button className="mr-3 underline" onClick={() => setFolder("")}>← Catégories</button>}
+        {!widget && <button className={btn} onClick={() => setEdit(kind === "session" ? { day: iso(new Date()) } : folder ? { tags: [folder] } : {})}>+ Ajouter</button>}
       </div>
       {msg && <p className="mb-2 text-sm text-red-500">{msg}</p>}
-      {!list.length && <p className="opacity-60">Rien pour le moment.</p>}
+      {kind === "exercise" && !folder && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {folders.map((f) => <button key={f} onClick={() => setFolder(f)} className="rounded-lg border border-neutral-500/20 p-4 text-left"><b>{f}</b><p className="text-xs opacity-60">{list.filter((i) => (i.tags[0] ?? "Sans catégorie") === f).length} exercice(s)</p></button>)}
+      </div>}
+      {!shown.length && (kind !== "exercise" || folder) && <p className="opacity-60">Rien pour le moment.</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((i) => (
+        {(kind !== "exercise" || folder) && shown.map((i) => (
           <button key={i.id} onClick={() => setView(i)} className="rounded-2xl border border-neutral-500/20 p-4 text-left shadow-sm">
             <b>{i.title}</b>
             <p className="text-xs opacity-60">{[i.day, names[i.user_id]].filter(Boolean).join(" · ")}</p>
@@ -98,6 +121,10 @@ export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: stri
             <ul className="list-disc pl-5">{exercises.filter((x) => view.links.includes(x.id)).map((x) => <li key={x.id}>{x.title}</li>)}</ul>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {view.photos.map((p) => <img key={p} src={urls[p]} alt={view.title} className="rounded-lg" />)}
+            {isPlan && <div className="flex gap-3">
+              <button className={btn} onClick={() => copy(view, "session")}>Faire aujourd’hui</button>
+              {kind === "session" && <button className="underline" onClick={() => copy(view, "template")}>Enregistrer comme type</button>}
+            </div>}
             {view.user_id === uid && <div className="flex gap-3">
               <button className={btn} onClick={() => { setEdit(view); setView(null); }}>Modifier</button>
               <button className="text-red-500" onClick={() => remove(view)}>Supprimer</button>
@@ -112,9 +139,13 @@ export default function Items({ kind, rid, uid, names }: { kind: Kind; rid: stri
             <input name="title" required maxLength={100} placeholder="Titre" defaultValue={edit.title} className={input} />
             {(kind === "session" || kind === "goal") && <input type="date" name="day" defaultValue={edit.day ?? ""} className={input} />}
             <textarea name="body" rows={6} maxLength={5000} placeholder="Description, blocs de texte, notes" defaultValue={edit.body} className={input} />
-            {kind === "session" && <>
+            {kind === "exercise" && <>
+              <input name="custom" list="groups" required maxLength={30} placeholder="Catégorie (Dos, Jambes…)" defaultValue={edit.tags?.[0]} className={input} />
+              <datalist id="groups">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+            </>}
+            {isPlan && <>
               <div className="flex max-h-32 flex-wrap gap-2 overflow-auto text-sm">
-                {allTags.map((t) => <label key={t}><input type="checkbox" name="tags" value={t} defaultChecked={edit.tags?.includes(t)} /> {t}</label>)}
+                {allTags.map((t) => <label key={t}><input type="checkbox" name="tags" value={t} onChange={autoCheck} defaultChecked={edit.tags?.includes(t)} /> {t}</label>)}
               </div>
               <input name="custom" placeholder="Catégorie personnalisée" maxLength={30} className={input} />
               <div className="flex max-h-32 flex-col overflow-auto text-sm">

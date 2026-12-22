@@ -63,6 +63,30 @@ function Dashboard({ uid }: { uid: string }) {
   const [tab, setTab] = useState<Kind | "home">("home");
   const [who, setWho] = useState(uid);
   const [copied, setCopied] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHidden(JSON.parse(localStorage.getItem("hidden") ?? "[]"));
+    document.documentElement.dataset.theme = localStorage.getItem("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  }, []);
+  function theme() {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+  }
+  function toggleWidget(w: string) {
+    const next = hidden.includes(w) ? hidden.filter((h) => h !== w) : [...hidden, w];
+    setHidden(next);
+    localStorage.setItem("hidden", JSON.stringify(next));
+  }
+  async function quit() {
+    if (!confirm(owner ? "Supprimer la Room et toutes ses données ?" : "Quitter la Room ? Vos données y seront supprimées.")) return;
+    const { error } = owner ? await db.from("rooms").delete().eq("id", rid) : await db.from("room_members").delete().match({ room_id: rid, user_id: uid });
+    if (error) return setMsg(error.message);
+    setRid("");
+    loadRooms();
+  }
+  const names = Object.fromEntries(members.map((m) => [m.user_id, m.profiles.name]));
   const viewed = members.some((m) => m.user_id === who) ? who : uid;
   const room = rooms.find((r) => r.id === rid);
   const owner = room?.owner_id === uid;
@@ -159,7 +183,7 @@ function Dashboard({ uid }: { uid: string }) {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col md:flex-row">
-    <nav className="flex shrink-0 gap-1 overflow-x-auto border-neutral-500/20 p-3 md:min-h-screen md:w-52 md:flex-col md:border-r">
+    <nav className="sticky top-0 z-10 flex bg-[var(--background)] border-b md:border-b-0 md:self-start shrink-0 gap-1 overflow-x-auto border-neutral-500/20 p-3 md:min-h-screen md:w-52 md:flex-col md:border-r">
       <b className="hidden px-3 py-2 md:block">Progression</b>
       {(["home", ...Object.keys(labels)] as (Kind | "home")[]).map((k) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-left ${tab === k ? "bg-emerald-600/15 text-emerald-500" : ""}`}>{k === "home" ? "Dashboard" : labels[k]}</button>)}
     </nav>
@@ -172,11 +196,16 @@ function Dashboard({ uid }: { uid: string }) {
           <input name="name" placeholder="Nouvelle Room" required maxLength={60} className={input} />
           <button className={btn}>Créer</button>
         </form>
-        <button onClick={() => db.auth.signOut()} className="ml-auto underline">Déconnexion</button>
+        <button onClick={theme} className={`${input} ml-auto`} aria-label="Changer de thème">◐ Thème</button>
+        {room && <button onClick={quit} className="text-red-500">{owner ? "Supprimer la Room" : "Quitter la Room"}</button>}
+        <button onClick={() => db.auth.signOut()} className="underline">Déconnexion</button>
       </header>
       {msg && <p className="break-all text-sm">{msg}</p>}
-      {!room ? <p className={card}>Créez une Room ou ouvrez un lien d’invitation.</p> : tab !== "home" ? <Items key={tab + rid} kind={tab} rid={rid} uid={uid} names={Object.fromEntries(members.map((m) => [m.user_id, m.profiles.name]))} /> : <>
-        <section className={card}>
+      {!room ? <p className={card}>Créez une Room ou ouvrez un lien d’invitation.</p> : tab !== "home" ? <Items key={tab + rid} kind={tab} rid={rid} uid={uid} names={names} /> : <>
+        <div className="flex flex-wrap gap-2">
+          {[["att", "Présences"], ["chart", "Graphique"], ["today", "Séance du jour"], ["recent", "Dernières séances"], ["members", "Membres"]].map(([w, l]) => <button key={w} onClick={() => toggleWidget(w)} aria-pressed={!hidden.includes(w)} className={`rounded-full border border-neutral-500/30 px-3 py-1 text-xs ${hidden.includes(w) ? "opacity-50" : ""}`}>{hidden.includes(w) ? "+" : "✓"} {l}</button>)}
+        </div>
+        <section className={card} hidden={hidden.includes("att")}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <button onClick={() => toggle(today)} className={btn}>{present ? "✓ Présent (annuler)" : "Je suis présent"}</button>
             <span className="text-sm">{days.filter((d) => mine.has(d)).length} présences en {year}</span>
@@ -199,7 +228,7 @@ function Dashboard({ uid }: { uid: string }) {
             </div>
           </div>
         </section>
-        <section className={card}>
+        <section className={card} hidden={hidden.includes("chart")}>
           <div className="mb-3 flex flex-wrap gap-2">
             <h2 className="mr-auto font-semibold">Progression collective</h2>
             {[7, 30, 90, 365].map((r) => <button key={r} onClick={() => setRange(r)} className={r === range ? btn : input}>{r === 365 ? "1 an" : `${r} j`}</button>)}
@@ -217,7 +246,7 @@ function Dashboard({ uid }: { uid: string }) {
             </ResponsiveContainer>
           </div>
         </section>
-        <section className={card}>
+        <section className={card} hidden={hidden.includes("members")}>
           <div className="mb-2 flex">
             <h2 className="mr-auto font-semibold">Membres</h2>
             {owner && <button onClick={invite} className={btn}>{copied ? <span className="pop inline-block">✓ Lien copié</span> : "Copier le lien d’invitation"}</button>}
@@ -229,7 +258,7 @@ function Dashboard({ uid }: { uid: string }) {
             </div>
           ))}
         </section>
-        <Items key={"today" + rid} kind="session" rid={rid} uid={uid} names={Object.fromEntries(members.map((m) => [m.user_id, m.profiles.name]))} />
+        {(["today", "recent"] as const).filter((w) => !hidden.includes(w)).map((w) => <Items key={w + rid} widget={w} kind="session" rid={rid} uid={uid} names={names} />)}
       </>}
     </main>
     </div>
