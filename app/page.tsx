@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { db, iso } from "@/lib/supabase";
+import Items, { labels, type Kind } from "@/components/Items";
 
 type Room = { id: string; name: string; owner_id: string };
 type Member = { user_id: string; profiles: { name: string } };
@@ -59,6 +60,10 @@ function Dashboard({ uid }: { uid: string }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [range, setRange] = useState(30);
   const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState<Kind | "home">("home");
+  const [who, setWho] = useState(uid);
+  const [copied, setCopied] = useState(false);
+  const viewed = members.some((m) => m.user_id === who) ? who : uid;
   const room = rooms.find((r) => r.id === rid);
   const owner = room?.owner_id === uid;
 
@@ -111,8 +116,13 @@ function Dashboard({ uid }: { uid: string }) {
     const { data, error } = await db.from("invitations").insert({ room_id: rid }).select("token").single();
     if (error) return setMsg(error.message);
     const url = `${location.origin}/?invite=${data.token}`;
-    setMsg(`Lien valable 7 jours : ${url}`);
-    navigator.clipboard?.writeText(url).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setMsg(`Copiez ce lien (7 jours) : ${url}`);
+    }
   }
   async function toggle(date: string) {
     const on = att.some((a) => a.user_id === uid && a.attendance_date === date);
@@ -130,7 +140,8 @@ function Dashboard({ uid }: { uid: string }) {
   }
 
   const today = iso(new Date());
-  const mine = new Set(att.filter((a) => a.user_id === uid).map((a) => a.attendance_date));
+  const mine = new Set(att.filter((a) => a.user_id === viewed).map((a) => a.attendance_date));
+  const present = att.some((a) => a.user_id === uid && a.attendance_date === today);
   const days: string[] = [];
   for (const d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) days.push(iso(d));
   const pad = (new Date(year, 0, 1).getDay() + 6) % 7;
@@ -147,7 +158,12 @@ function Dashboard({ uid }: { uid: string }) {
   });
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-5 p-4">
+    <div className="mx-auto flex max-w-7xl flex-col md:flex-row">
+    <nav className="flex shrink-0 gap-1 overflow-x-auto border-neutral-500/20 p-3 md:min-h-screen md:w-52 md:flex-col md:border-r">
+      <b className="hidden px-3 py-2 md:block">Progression</b>
+      {(["home", ...Object.keys(labels)] as (Kind | "home")[]).map((k) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-left ${tab === k ? "bg-emerald-600/15 text-emerald-500" : ""}`}>{k === "home" ? "Dashboard" : labels[k]}</button>)}
+    </nav>
+    <main className="flex min-w-0 flex-1 flex-col gap-5 p-4">
       <header className="flex flex-wrap items-center gap-3">
         <select value={rid} onChange={(e) => setRid(e.target.value)} className={input} aria-label="Room">
           {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -159,10 +175,10 @@ function Dashboard({ uid }: { uid: string }) {
         <button onClick={() => db.auth.signOut()} className="ml-auto underline">Déconnexion</button>
       </header>
       {msg && <p className="break-all text-sm">{msg}</p>}
-      {!room ? <p className={card}>Créez une Room ou ouvrez un lien d’invitation.</p> : <>
+      {!room ? <p className={card}>Créez une Room ou ouvrez un lien d’invitation.</p> : tab !== "home" ? <Items key={tab + rid} kind={tab} rid={rid} uid={uid} names={Object.fromEntries(members.map((m) => [m.user_id, m.profiles.name]))} /> : <>
         <section className={card}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <button onClick={() => toggle(today)} className={btn}>{mine.has(today) ? "✓ Présent (annuler)" : "Je suis présent"}</button>
+            <button onClick={() => toggle(today)} className={btn}>{present ? "✓ Présent (annuler)" : "Je suis présent"}</button>
             <span className="text-sm">{days.filter((d) => mine.has(d)).length} présences en {year}</span>
             <div className="ml-auto flex gap-3">
               <button onClick={() => setYear(year - 1)} aria-label="Année précédente">←</button>
@@ -170,11 +186,14 @@ function Dashboard({ uid }: { uid: string }) {
               <button onClick={() => setYear(year + 1)} aria-label="Année suivante">→</button>
             </div>
           </div>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {members.map((m) => <button key={m.user_id} onClick={() => setWho(m.user_id)} className={m.user_id === viewed ? btn : input}>{m.user_id === uid ? "Moi" : m.profiles.name}</button>)}
+          </div>
           <div className="overflow-x-auto pb-2">
             <div className="grid w-max grid-flow-col grid-rows-7 gap-1">
               {Array.from({ length: pad }, (_, i) => <span key={i} />)}
               {days.map((d) => (
-                <button key={d} title={d} aria-label={d} aria-pressed={mine.has(d)} disabled={d > today} onClick={() => toggle(d)}
+                <button key={d} title={d} aria-label={d} aria-pressed={mine.has(d)} disabled={d > today || viewed !== uid} onClick={() => toggle(d)}
                   className={`h-3.5 w-3.5 rounded-sm disabled:opacity-40 ${mine.has(d) ? "bg-emerald-500" : "bg-neutral-500/20"}`} />
               ))}
             </div>
@@ -201,16 +220,18 @@ function Dashboard({ uid }: { uid: string }) {
         <section className={card}>
           <div className="mb-2 flex">
             <h2 className="mr-auto font-semibold">Membres</h2>
-            {owner && <button onClick={invite} className={btn}>Inviter</button>}
+            {owner && <button onClick={invite} className={btn}>{copied ? <span className="pop inline-block">✓ Lien copié</span> : "Copier le lien d’invitation"}</button>}
           </div>
           {members.map((m) => (
             <div key={m.user_id} className="flex justify-between py-1">
               <span>{m.profiles.name} · {att.filter((a) => a.user_id === m.user_id).length}</span>
-              {owner && m.user_id !== uid && <button onClick={() => remove(m.user_id)} className="text-sm text-red-500">Retirer</button>}
+              {owner && m.user_id !== uid && <button onClick={() => remove(m.user_id)} className="rounded-lg border border-red-500/40 px-3 text-sm text-red-500">Retirer de la Room</button>}
             </div>
           ))}
         </section>
+        <Items key={"today" + rid} kind="session" rid={rid} uid={uid} names={Object.fromEntries(members.map((m) => [m.user_id, m.profiles.name]))} />
       </>}
     </main>
+    </div>
   );
 }
