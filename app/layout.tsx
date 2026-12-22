@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Suivi de progression",
-  description: "Rooms, présences et progression",
+  title: "repère — progression partagée",
+  description: "Suis tes entraînements et progresse ensemble.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
