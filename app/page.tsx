@@ -203,8 +203,27 @@ function Dashboard({ uid }: { uid: string }) {
       {msg && <p className="break-all text-sm">{msg}</p>}
       {!room ? <p className={card}>Créez une Room ou ouvrez un lien d’invitation.</p> : tab !== "home" ? <Items key={tab + rid} kind={tab} rid={rid} uid={uid} names={names} /> : <>
         <div className="flex flex-wrap gap-2">
-          {[["att", "Présences"], ["chart", "Graphique"], ["today", "Séance du jour"], ["recent", "Dernières séances"], ["members", "Membres"]].map(([w, l]) => <button key={w} onClick={() => toggleWidget(w)} aria-pressed={!hidden.includes(w)} className={`rounded-full border border-neutral-500/30 px-3 py-1 text-xs ${hidden.includes(w) ? "opacity-50" : ""}`}>{hidden.includes(w) ? "+" : "✓"} {l}</button>)}
+          {[["att", "Présences"], ["chart", "Graphique"], ["today", "Prochaine séance"], ["recipes", "Repas"], ["recent", "Dernières séances"], ["members", "Room"]].map(([w, l]) => <button key={w} onClick={() => toggleWidget(w)} aria-pressed={!hidden.includes(w)} className={`rounded-full border border-neutral-500/30 px-3 py-1 text-xs ${hidden.includes(w) ? "opacity-50" : ""}`}>{hidden.includes(w) ? "+" : "✓"} {l}</button>)}
         </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,.7fr)]">
+          {!hidden.includes("today") && <Items key={"today" + rid} widget="today" kind="session" rid={rid} uid={uid} names={names} />}
+          {!hidden.includes("recipes") && <Items key={"recipes" + rid} widget="recipes" kind="recipe" rid={rid} uid={uid} names={names} />}
+        </div>
+        <section className={`${card} !p-3 sm:!p-4`} hidden={hidden.includes("members")}>
+          <div className="mb-2 flex items-center gap-2">
+            <h2 className="mr-auto text-sm font-semibold">Dans la room</h2>
+            <span className="text-xs opacity-60">{members.length} membre{members.length === 1 ? "" : "s"}</span>
+            {owner && <button onClick={invite} className="rounded-lg border border-neutral-500/30 px-3 py-1.5 text-xs">{copied ? "Lien copié" : "Inviter"}</button>}
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {members.map((m) => <div key={m.user_id} className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-semibold" style={{ backgroundColor: "var(--green-tint)", color: "var(--green-dark)" }}>{(names[m.user_id] ?? "M").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+              <span className="max-w-36 truncate">{m.user_id === uid ? `${names[m.user_id] ?? "Moi"} (vous)` : names[m.user_id] ?? "Membre"}</span>
+              <span className="text-xs opacity-50">{att.filter((a) => a.user_id === m.user_id).length} séances</span>
+              {owner && m.user_id !== uid && <button onClick={() => remove(m.user_id)} className="text-xs text-red-500" aria-label={`Retirer ${names[m.user_id] ?? "ce membre"}`}>Retirer</button>}
+            </div>)}
+          </div>
+        </section>
         <section className={card} hidden={hidden.includes("att")}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <button onClick={() => toggle(today)} className={btn}>{present ? "✓ Présent (annuler)" : "Je suis présent"}</button>
@@ -241,24 +260,12 @@ function Dashboard({ uid }: { uid: string }) {
                 <YAxis allowDecimals={false} width={32} />
                 <Tooltip />
                 <Legend />
-                {members.map((m, i) => <Line key={m.user_id} dataKey={m.user_id} name={m.profiles.name} stroke={colors[i % colors.length]} dot={false} />)}
+                {members.map((m, i) => <Line key={m.user_id} dataKey={m.user_id} name={names[m.user_id] ?? "Membre"} type="monotone" stroke={colors[i % colors.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 4, strokeWidth: 0 }} connectNulls />)}
               </LineChart>
             </ResponsiveContainer>
           </div>
         </section>
-        <section className={card} hidden={hidden.includes("members")}>
-          <div className="mb-2 flex">
-            <h2 className="mr-auto font-semibold">Membres</h2>
-            {owner && <button onClick={invite} className={btn}>{copied ? <span className="pop inline-block">✓ Lien copié</span> : "Copier le lien d’invitation"}</button>}
-          </div>
-          {members.map((m) => (
-            <div key={m.user_id} className="flex justify-between py-1">
-              <span>{m.profiles.name} · {att.filter((a) => a.user_id === m.user_id).length}</span>
-              {owner && m.user_id !== uid && <button onClick={() => remove(m.user_id)} className="rounded-lg border border-red-500/40 px-3 text-sm text-red-500">Retirer de la Room</button>}
-            </div>
-          ))}
-        </section>
-        {(["today", "recent"] as const).filter((w) => !hidden.includes(w)).map((w) => <Items key={w + rid} widget={w} kind="session" rid={rid} uid={uid} names={names} />)}
+        {!hidden.includes("recent") && <Items key={"recent" + rid} widget="recent" kind="session" rid={rid} uid={uid} names={names} />}
       </>}
     </main>
     </div>
