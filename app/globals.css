@@ -489,3 +489,100 @@ dialog[open]{animation:pop .18s ease-out}
 html,body{min-height:100dvh}
 body{padding-bottom:env(safe-area-inset-bottom);font-family:var(--font-sans),system-ui,sans-serif;font-size:14px}
 section.rounded-2xl,button.rounded-2xl,dialog{border-radius:8px}
+
+.dashboard-nav-mobile-label,.dashboard-nav-icon{display:none}
+.dashboard-nav-item{display:flex;align-items:center}
+.chart-container{width:100%;min-width:0}
+.chart-range-controls{display:flex;gap:6px}
+.chart-summary-line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.chart-summary-line svg{color:var(--green)}
+.chart-summary-line strong{margin-left:auto;color:var(--text);font-size:13px}
+.chart-member-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin-top:12px}
+.chart-member-total{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:3px 7px;min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px 9px}
+.chart-member-color{grid-row:1 / span 2;width:8px;height:8px;border-radius:50%}
+.chart-member-name{overflow:hidden;color:var(--text-soft);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.chart-member-total strong{grid-column:3;grid-row:1 / span 2;color:var(--text);font-size:15px}
+.chart-member-total small{grid-column:2;color:var(--muted);font-size:9px}
+.attendance-month-view{display:none}
+
+@media(max-width:767px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .dashboard-nav{position:sticky;top:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;overflow:visible;padding:8px 10px;background:color-mix(in srgb,var(--background) 94%,transparent);backdrop-filter:blur(14px)}
+  .dashboard-nav-brand{display:none}
+  .dashboard-nav-item{min-width:0;min-height:52px;flex-direction:column;justify-content:center;gap:4px;padding:5px 2px;text-align:center;white-space:normal}
+  .dashboard-nav-icon{display:block;flex:0 0 auto}
+  .dashboard-nav-desktop-label{display:none}
+  .dashboard-nav-mobile-label{display:block;max-width:100%;overflow:hidden;font-size:10px;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+  .dashboard-main{width:100%;gap:12px;padding:12px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .dashboard-header{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dashboard-header .room-select,.dashboard-header .create-room-form{grid-column:1/-1;width:100%;min-width:0}
+  .create-room-form input{min-width:0;flex:1}
+  .dashboard-header .dashboard-theme-button,.dashboard-header .dashboard-signout-button{min-height:42px;justify-self:stretch}
+  .dashboard-header .dashboard-quit-button{grid-column:1/-1;min-height:42px}
+  .home-widget-controls{display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;margin:0 -2px;padding:1px 2px 6px;scrollbar-width:thin}
+  .home-widget-controls button{flex:0 0 auto;min-height:38px}
+  .dashboard-main>section,.dashboard-main>div:not(.home-widget-controls){min-width:0}
+  .dashboard-main>section.rounded-2xl{padding:14px}
+  .room-members-summary>div:last-child{gap:9px 14px}
+  .room-members-summary>div:last-child>div{max-width:100%;gap:6px;font-size:12px}
+  .room-members-summary>div:last-child>div>span:nth-child(2){max-width:min(38vw,160px)}
+  .attendance-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .attendance-summary>button{min-height:44px;padding-inline:10px}
+  .attendance-summary>span{grid-column:1/-1;grid-row:2}
+  .attendance-summary>div{grid-column:2;grid-row:1;align-items:center}
+  .attendance-summary>div button{width:38px;height:38px;border:1px solid var(--border);border-radius:9px}
+  .attendance-members{display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;margin-inline:-2px;padding:2px;scrollbar-width:thin}
+  .attendance-members button{flex:0 0 auto;min-height:40px;padding-inline:11px}
+  .attendance-year-view{display:none}
+  .attendance-month-view{display:block;margin-top:12px}
+  .attendance-month-heading{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin-bottom:12px}
+  .attendance-month-heading strong{text-align:center;font-size:14px;text-transform:capitalize}
+  .attendance-month-heading button{width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--text)}
+  .attendance-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+  .attendance-weekday{display:grid;place-items:center;min-height:28px;color:var(--muted);font-size:11px;font-weight:650}
+  .attendance-day,.attendance-day-empty{display:grid;aspect-ratio:1;min-width:0;place-items:center;border:1px solid var(--border);border-radius:10px}
+  .attendance-day{background:var(--surface-soft);color:var(--text);font-size:13px}
+  .attendance-day.is-present{border-color:var(--green);background:var(--green);color:white;font-weight:700}
+  .attendance-day:disabled{opacity:.42}
+  .attendance-month-total{margin:11px 0 0;color:var(--muted);font-size:11px}
+  .progress-chart-panel{overflow:hidden}
+  .chart-heading{align-items:center}
+  .chart-heading h2{width:100%;font-size:16px}
+  .chart-range-controls{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .chart-range-controls button{min-width:0;min-height:42px;padding:0 6px;font-size:12px}
+  .chart-summary-line{font-size:11px}
+  .chart-summary-line strong{font-size:12px;white-space:nowrap}
+  .chart-container{height:250px}
+  .chart-container .recharts-wrapper,.chart-container .recharts-surface{max-width:100%}
+  .chart-member-legend{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .chart-member-total{grid-template-columns:7px minmax(0,1fr) auto;gap:2px 5px;padding:7px 6px}
+  .chart-member-name{font-size:10px}
+  .chart-member-total strong{font-size:14px}
+  .chart-member-total small{font-size:8px}
+  .dashboard-main .grid{min-width:0}
+  .dashboard-main input,.dashboard-main select,.dashboard-main textarea{max-width:100%;min-width:0}
+  .dashboard-main input:not([type=checkbox]),.dashboard-main select,.dashboard-main textarea{font-size:16px}
+  .dashboard-main .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-main [role=dialog],.dashboard-main dialog{max-width:calc(100vw - 24px)}
+  .dashboard-main dialog{inset:auto 0 0;width:100%;max-width:none;max-height:92dvh;margin:0;border:1px solid var(--border);border-radius:20px 20px 0 0;padding:0 0 max(16px,env(safe-area-inset-bottom));overflow-y:auto}
+  .dashboard-main dialog>div,.dashboard-main dialog>form{padding:18px 16px}
+  .dashboard-main dialog form{gap:14px}
+  .dashboard-main dialog button,.dashboard-main dialog label,.dashboard-main dialog input[type=checkbox]{min-height:24px}
+  .dashboard-main dialog form>button[type=submit]{position:sticky;bottom:0;min-height:48px}
+  .dashboard-main dialog .flex.gap-3{flex-wrap:wrap}
+  .dashboard-main dialog .w-16{width:4.5rem}
+  .dashboard-main dialog input[type=file]{width:100%;font-size:13px}
+  .dashboard-main>section .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-main .rounded-2xl{max-width:100%}
+}
+
+@media(max-width:360px){
+  .dashboard-main{padding:10px}
+  .dashboard-nav{padding-inline:7px}
+  .dashboard-nav-item{min-height:48px}
+  .dashboard-nav-mobile-label{font-size:9px}
+  .chart-container{height:225px}
+  .chart-member-legend{grid-template-columns:1fr}
+  .attendance-month-grid{gap:3px}
+  .attendance-day,.attendance-day-empty{border-radius:8px}
+}
